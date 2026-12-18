@@ -102,6 +102,12 @@ export const site = {
       labelEn: "Uncategorized",
       description: "还没归入栏目的文章。",
     },
+    {
+      slug: "test",
+      label: "test",
+      labelEn: "test",
+      description: "",
+    },
   ] as CategoryItem[],
 
   /** 没有写 category 字段时的归属（必须是上面 categories 里的 slug） */
