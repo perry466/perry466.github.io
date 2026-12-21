@@ -58,7 +58,7 @@ export const site = {
     { label: "标签", labelEn: "Tags", href: "/tags/" },
     { label: "碎碎念", labelEn: "Whispers", href: "/whispers/" },
     { label: "关于", labelEn: "About", href: "/about/" },
-    { label: "test", labelEn: "test", href: "/privacy/" },
+    { label: "test", labelEn: "test", href: "/about/" },
   ] satisfies NavItem[],
 
   /**
