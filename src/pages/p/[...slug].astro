@@ -1,0 +1,217 @@
+---
+/**
+ * 自定义页面路由：/p/{slug}/ —— 由「白砚」后台新建的页面统一挂在这里。
+ * 四类模板（content / posts / gallery / whispers）共用本路由，靠 front matter 的
+ * template 字段切换渲染。页面内容来自 src/content/pages 集合（单语正文），
+ * 界面文字走 i18n 的 t-zh/t-en + data-locale，与站点其余部分一致。
+ */
+import { getCollection, render } from "astro:content";
+import PageHead from "../../components/PageHead.astro";
+import PostList from "../../components/PostList.astro";
+import Lightbox from "../../components/Lightbox.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { formatISO, formatLong } from "../../utils/format";
+import { getCommitDates } from "../../utils/git-dates";
+import { getAllPosts, type Post } from "../../utils/posts";
+import { tf } from "../../i18n/ui";
+import { breadcrumbJsonLd, pageTitle } from "../../utils/seo";
+
+export async function getStaticPaths() {
+  const all = await getCollection("pages");
+  return all
+    .filter((entry) => !entry.data.draft)
+    .map((entry) => ({
+      params: { slug: entry.data.slug || entry.id },
+      props: { entry },
+    }));
+}
+
+const { entry } = Astro.props;
+const data = entry.data;
+const slug = data.slug || entry.id;
+const path = `/p/${slug}/`;
+const titleZh = data.title || slug;
+const titleEn = data.titleEn || titleZh;
+const desc = data.description || "";
+const template = data.template || "content";
+
+const { Content } = await render(entry);
+
+// posts 模板：按可选分类过滤文章
+let posts: Post[] = [];
+if (template === "posts") {
+  const all = await getAllPosts();
+  posts = data.category ? all.filter((p) => p.data.category === data.category) : all;
+}
+
+// whispers 模板：复用碎碎念集合与 git 首次提交时间
+type WItem = { date: Date | null; Content: any };
+let whispers: WItem[] = [];
+if (template === "whispers") {
+  const commits = getCommitDates("src/content/whispers");
+  for (const w of await getCollection("whispers")) {
+    const commit = commits.get(w.id.replace(/\.mdx?$/, ""));
+    const rendered = await render(w);
+    whispers.push({ date: commit?.first ?? null, Content: rendered.Content });
+  }
+  whispers.sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
+}
+---
+
+<BaseLayout
+  title={pageTitle({ title: titleZh })}
+  titleEn={pageTitle({ title: titleEn, locale: "en" })}
+  description={desc || titleZh}
+  descriptionEn={desc || titleEn}
+  path={path}
+  jsonLd={breadcrumbJsonLd([
+    { name: "首页", path: "/" },
+    { name: titleZh, path },
+  ])}
+>
+  <div class="container">
+    <PageHead
+      titleZh={titleZh}
+      titleEn={titleEn}
+      descZh={desc || undefined}
+      descEn={desc || undefined}
+      metaZh={template === "posts" ? tf("zh", "list.total", { n: posts.length }) : undefined}
+      metaEn={template === "posts" ? tf("en", "list.total", { n: posts.length }) : undefined}
+    />
+
+    {
+      template === "content" ? (
+        <div class="prose page-prose" data-pagefind-body>
+          <Content />
+        </div>
+      ) : null
+    }
+
+    {
+      template === "posts" ? (
+        <>
+          {desc ? (
+            <div class="prose page-prose" data-pagefind-body>
+              <Content />
+            </div>
+          ) : null}
+          {posts.length > 0 ? (
+            <PostList posts={posts} />
+          ) : (
+            <div class="empty-state">
+              <p>{tf("zh", "list.empty", {})}</p>
+            </div>
+          )}
+        </>
+      ) : null
+    }
+
+    {
+      template === "gallery" ? (
+        <div class="prose gallery-grid" data-pagefind-body>
+          <Content />
+        </div>
+      ) : null
+    }
+
+    {
+      template === "whispers" ? (
+        <>
+          {desc ? (
+            <div class="prose page-prose" data-pagefind-body>
+              <Content />
+            </div>
+          ) : null}
+          <ol class="whispers">
+            {
+              whispers.map(({ date, Content: WContent }) => (
+                <li class="whisper">
+                  {date && (
+                    <time class="whisper-date" datetime={formatISO(date)}>
+                      <span class="t-zh">{formatLong(date, "zh")}</span>
+                      <span class="t-en">{formatLong(date, "en")}</span>
+                    </time>
+                  )}
+                  <div class="whisper-body">
+                    <WContent />
+                  </div>
+                </li>
+              ))
+            }
+          </ol>
+        </>
+      ) : null
+    }
+  </div>
+
+  {template === "gallery" ? <Lightbox slot="overlays" /> : null}
+</BaseLayout>
+
+{
+  template === "gallery" ? (
+    <script>
+      import { initLightbox } from "../../scripts/lightbox";
+      initLightbox();
+    </script>
+  ) : null
+}
+
+<style>
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: var(--space-4);
+  }
+  .gallery-grid :global(img) {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: var(--radius-card, 12px);
+    cursor: zoom-in;
+    transition: transform var(--dur, 160ms) var(--ease, ease);
+  }
+  .gallery-grid :global(img:hover) {
+    transform: translateY(-2px);
+  }
+  .gallery-grid :global(p) {
+    margin: 0;
+  }
+  .whispers {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-width: 34rem;
+  }
+  .whisper {
+    padding-block: var(--space-5);
+    border-bottom: 1px dashed var(--color-border);
+  }
+  .whisper:last-child {
+    border-bottom: none;
+  }
+  .whisper-date {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--color-faint);
+    margin-bottom: var(--space-2);
+  }
+  .whisper-body {
+    position: relative;
+    padding-left: var(--space-5);
+    font-size: 1.05rem;
+    line-height: 1.9;
+  }
+  .whisper-body::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 0.72em;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--color-faint);
+  }
+  .whisper-body :global(p) {
+    margin: 0;
+  }
+</style>

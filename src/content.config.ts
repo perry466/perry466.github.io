@@ -59,4 +59,33 @@ const whispers = defineCollection({
   schema: z.object({}),
 });
 
-export const collections = { posts, whispers };
+/**
+ * 自定义页面：由「白砚」后台新建，统一挂在 /p/{slug}/ 下。
+ *
+ * 四类模板共用同一集合，靠 template 字段切换渲染方式：
+ *   - content   图文页（关于、隐私、友链这类）
+ *   - posts     文章列表（可按 category 过滤）
+ *   - gallery   相册（正文里的图片排成网格，复用灯箱）
+ *   - whispers  碎碎念时间线（复用 src/content/whispers）
+ *
+ * 以 `_` 开头的文件不进入集合（草稿池）。`slug` 省略时取文件名。
+ * 约定：slug 只含小写字母/数字/连字符，发布后不要改（改了等于换 URL）。
+ */
+export const pageTemplates = ["content", "posts", "gallery", "whispers"] as const;
+
+const pages = defineCollection({
+  loader: glob({ pattern: "**/[^_]*.md", base: "./src/content/pages" }),
+  schema: z.object({
+    title: z.string().min(1),
+    titleEn: z.string().optional(),
+    description: z.string().optional(),
+    template: z.enum(pageTemplates).default("content"),
+    /** posts 模板用：只列出该分类的文章；留空则全部 */
+    category: z.string().optional(),
+    /** 覆盖 URL 片段；留空取文件名 */
+    slug: z.string().optional(),
+    draft: z.boolean().default(false),
+  }),
+});
+
+export const collections = { posts, whispers, pages };
