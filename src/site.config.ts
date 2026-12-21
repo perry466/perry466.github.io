@@ -38,7 +38,7 @@ export const site = {
    * 同时作用于：文章页脚版权、文章 JSON-LD 的 author / publisher、og:article:author、
    * 首页右下角介绍卡片的名字、关于页首句。其他文件不要再写死名字。
    */
-  author: "林一",
+  author: "perry",
   /** 建站年份，用于页脚版权区间 */
   startYear: 2026,
   /** 默认语言：无 JS 与首次访问时使用 */
@@ -131,13 +131,12 @@ export const site = {
     lines: [
       "古之学者为己，今之学者为人。",
       "Dump people can come up with smart ideas.",
-      
     ],
     /**
      * 名字不放这里：介绍卡片的名字统一取顶部的 `author`，
      * 避免出现「卡片叫一个名字、页脚版权叫另一个」。
      */
-    bio: "前端工程师，做界面也做工具链。这里存着些写不完的笔记：技术细节、读书摘录，和一些值得记下来的日常。",
+    bio: "",
   },
 
   /** 功能开关：关掉后不产生任何第三方请求 */
