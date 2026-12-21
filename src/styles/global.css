@@ -2123,7 +2123,14 @@ a.chip[aria-current="page"] {
   border-radius: 4px;
   box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
   transform-origin: center;
-  transition: transform var(--dur) var(--ease);
+  opacity: 0;
+  transition:
+    opacity 200ms var(--ease),
+    transform var(--dur) var(--ease);
+}
+
+.lightbox__img.is-loaded {
+  opacity: 1;
 }
 
 .lightbox__bar {

@@ -13,11 +13,13 @@
 import { getCollection } from "astro:content";
 import PageHead from "../../components/PageHead.astro";
 import PostList from "../../components/PostList.astro";
+import Gallery from "../../components/Gallery.astro";
 import Lightbox from "../../components/Lightbox.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getAllPosts } from "../../utils/posts";
 import { tf } from "../../i18n/ui";
 import { breadcrumbJsonLd, pageTitle } from "../../utils/seo";
+import { resolveImage } from "../../utils/page-media";
 
 export async function getStaticPaths() {
   const all = await getCollection("pages");
@@ -60,6 +62,7 @@ if (type === "posts") {
 }
 
 const avatar = d.avatar || "";
+const avatarImg = avatar ? resolveImage(avatar) : null;
 const displayName = d.name || titleZh;
 const bodyParas = paragraphs(d.body);
 const groups = d.groups || [];
@@ -89,8 +92,18 @@ const contacts = d.contacts || [];
 
     {type === "about" ? (
       <div class="about-card" data-pagefind-body>
-        {avatar ? (
-          <img class="about-avatar" src={avatar} alt={displayName} loading="lazy" />
+        {avatarImg ? (
+          <img
+            class="about-avatar"
+            src={avatarImg.src}
+            srcset={avatarImg.srcset || undefined}
+            sizes="96px"
+            width="96"
+            height="96"
+            alt={displayName}
+            loading="lazy"
+            decoding="async"
+          />
         ) : null}
         <div class="about-body">
           {bodyParas.map((p) => <p>{p}</p>)}
@@ -129,29 +142,8 @@ const contacts = d.contacts || [];
     ) : null}
 
     {type === "gallery" ? (
-      <div class="gallery" data-pagefind-body>
-        {groups.map((g) => (
-          <section class="gallery-group">
-            {g.name ? <h2 class="gallery-group__title">{g.name}</h2> : null}
-            {g.photos.length ? (
-              <div class="gallery-grid">
-                {g.photos.map((photo) => (
-                  <figure class="gallery-item">
-                    <img
-                      src={photo.src}
-                      alt={photo.name}
-                      loading="lazy"
-                      data-zoomable
-                    />
-                    {photo.name ? <figcaption>{photo.name}</figcaption> : null}
-                  </figure>
-                ))}
-              </div>
-            ) : (
-              <p class="gallery-empty">这一组还没有照片。</p>
-            )}
-          </section>
-        ))}
+      <div data-pagefind-body>
+        <Gallery title={titleZh} groups={groups} />
       </div>
     ) : null}
   </div>
@@ -199,32 +191,6 @@ const contacts = d.contacts || [];
   .about-contact-label { color: var(--color-faint); font-size: var(--text-sm); }
   .about-contacts a { color: var(--color-accent); text-decoration: none; }
   .about-contacts a:hover { text-decoration: underline; }
-
-  .gallery-group { margin-top: var(--space-6); }
-  .gallery-group:first-child { margin-top: var(--space-5); }
-  .gallery-group__title { margin-bottom: var(--space-4); }
-  .gallery-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: var(--space-4);
-  }
-  .gallery-item { margin: 0; }
-  .gallery-item img {
-    width: 100%;
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
-    border-radius: var(--radius-card, 12px);
-    cursor: zoom-in;
-    transition: transform var(--dur, 160ms) var(--ease, ease);
-  }
-  .gallery-item img:hover { transform: translateY(-2px); }
-  .gallery-item figcaption {
-    margin-top: var(--space-2);
-    font-size: var(--text-sm);
-    color: var(--color-faint);
-    text-align: center;
-  }
-  .gallery-empty { color: var(--color-faint); }
 
   @media (max-width: 600px) {
     .about-card { flex-direction: column; gap: var(--space-4); }

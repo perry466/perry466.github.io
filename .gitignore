@@ -29,6 +29,9 @@ pnpm-debug.log*
 # 分享图脚本（scripts/og.mjs）的渲染中间文件：临时 HTML 与 Chrome profile
 node_modules/.cache/og/
 
+# 构建期生成的图片缩略图（src/integrations/page-media.ts 产出，每次构建重建）
+public/images/_opt/
+
 # 本地写作与规划资料，不进入仓库
 静态博客开发文档.md
 dev-context/
