@@ -1,0 +1,13 @@
+{
+  "type": "gallery",
+  "title": "photos",
+  "titleEn": "photos",
+  "description": "这是一个新页面，简介尚未填写，请在后台补充。",
+  "draft": false,
+  "groups": [
+    {
+      "name": "第一组",
+      "photos": []
+    }
+  ]
+}
