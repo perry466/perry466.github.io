@@ -62,29 +62,59 @@ const whispers = defineCollection({
 /**
  * 自定义页面：由「白砚」后台新建，统一挂在 /p/{slug}/ 下。
  *
- * 四类模板共用同一集合，靠 template 字段切换渲染方式：
- *   - content   图文页（关于、隐私、友链这类）
- *   - posts     文章列表（可按 category 过滤）
- *   - gallery   相册（正文里的图片排成网格，复用灯箱）
- *   - whispers  碎碎念时间线（复用 src/content/whispers）
+ * 数据是结构化 JSON（不是 Markdown）：后台选一个页面类型，填对应表单，
+ * 前台按类型渲染成完整页面。四种类型：
+ *   - about    个人名片页（头像 / 名字 / 一句话 / 正文 / 联系方式）
+ *   - gallery  相册（相册名 + 若干分组，每组有名字和照片，照片可点开放大）
+ *   - text     图文页（标题 + 正文，做隐私、友链这类纯文字页）
+ *   - posts    文章列表（标题 + 简介 + 按分类筛选文章）
  *
  * 以 `_` 开头的文件不进入集合（草稿池）。`slug` 省略时取文件名。
  * 约定：slug 只含小写字母/数字/连字符，发布后不要改（改了等于换 URL）。
  */
-export const pageTemplates = ["content", "posts", "gallery", "whispers"] as const;
+export const pageTypes = ["about", "gallery", "text", "posts"] as const;
+
+const contact = z.object({
+  label: z.string(),
+  value: z.string(),
+});
+
+const photo = z.object({
+  name: z.string(),
+  src: z.string(),
+});
+
+const photoGroup = z.object({
+  name: z.string(),
+  photos: z.array(photo).default([]),
+});
 
 const pages = defineCollection({
-  loader: glob({ pattern: "**/[^_]*.md", base: "./src/content/pages" }),
+  loader: glob({ pattern: "**/[^_]*.json", base: "./src/content/pages" }),
   schema: z.object({
+    type: z.enum(pageTypes),
     title: z.string().min(1),
     titleEn: z.string().optional(),
     description: z.string().optional(),
-    template: z.enum(pageTemplates).default("content"),
-    /** posts 模板用：只列出该分类的文章；留空则全部 */
-    category: z.string().optional(),
-    /** 覆盖 URL 片段；留空取文件名 */
-    slug: z.string().optional(),
+    slug: z
+      .string()
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "slug 只能包含小写字母、数字与连字符")
+      .optional(),
     draft: z.boolean().default(false),
+    /** about：头像地址（/images/...） */
+    avatar: z.string().optional(),
+    /** about：显示名；不填用 title */
+    name: z.string().optional(),
+    /** about / gallery / text / posts：一句话简介 */
+    tagline: z.string().optional(),
+    /** about / text：正文，段落之间用空行；前台按段落渲染，不解析 Markdown */
+    body: z.string().optional(),
+    /** about：联系方式，label + value（邮箱/网址/纯文本） */
+    contacts: z.array(contact).default([]),
+    /** gallery：照片分组，每组有名字和照片 */
+    groups: z.array(photoGroup).default([]),
+    /** posts：只列出该分类的文章；留空则全部 */
+    category: z.string().optional(),
   }),
 });
 

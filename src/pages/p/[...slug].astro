@@ -1,18 +1,21 @@
 ---
 /**
  * 自定义页面路由：/p/{slug}/ —— 由「白砚」后台新建的页面统一挂在这里。
- * 四类模板（content / posts / gallery / whispers）共用本路由，靠 front matter 的
- * template 字段切换渲染。页面内容来自 src/content/pages 集合（单语正文），
- * 界面文字走 i18n 的 t-zh/t-en + data-locale，与站点其余部分一致。
+ *
+ * 页面数据是结构化 JSON（src/content/pages/*.json），四种类型各渲染一套页面：
+ *   about    个人名片：头像 / 名字 / 一句话 / 正文 / 联系方式
+ *   gallery  相册：相册名 + 若干分组，每组含照片，点开灯箱
+ *   text     图文页：标题 + 正文
+ *   posts    文章列表：标题 + 简介 + 按分类筛选
+ *
+ * 内容单语、界面双语由 data-locale 切换，与站点其余部分一致。
  */
-import { getCollection, render } from "astro:content";
+import { getCollection } from "astro:content";
 import PageHead from "../../components/PageHead.astro";
 import PostList from "../../components/PostList.astro";
 import Lightbox from "../../components/Lightbox.astro";
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { formatISO, formatLong } from "../../utils/format";
-import { getCommitDates } from "../../utils/git-dates";
-import { getAllPosts, type Post } from "../../utils/posts";
+import { getAllPosts } from "../../utils/posts";
 import { tf } from "../../i18n/ui";
 import { breadcrumbJsonLd, pageTitle } from "../../utils/seo";
 
@@ -27,35 +30,40 @@ export async function getStaticPaths() {
 }
 
 const { entry } = Astro.props;
-const data = entry.data;
-const slug = data.slug || entry.id;
+const d = entry.data;
+const slug = d.slug || entry.id;
 const path = `/p/${slug}/`;
-const titleZh = data.title || slug;
-const titleEn = data.titleEn || titleZh;
-const desc = data.description || "";
-const template = data.template || "content";
+const type = d.type;
+const titleZh = d.title || slug;
+const titleEn = d.titleEn || titleZh;
+const desc = d.description || d.tagline || "";
 
-const { Content } = await render(entry);
+/** 正文按空行分段，段内换行交给 CSS white-space 处理，不解析 Markdown */
+const paragraphs = (body?: string): string[] =>
+  (body || "")
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
 
-// posts 模板：按可选分类过滤文章
-let posts: Post[] = [];
-if (template === "posts") {
+/** 联系方式：网址做链接，其它（邮箱/微信/纯文本）原样显示 */
+const contactHref = (value: string): string | null => {
+  const v = value.trim();
+  if (/^https?:\/\//i.test(v)) return v;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return `mailto:${v}`;
+  return null;
+};
+
+let posts: Awaited<ReturnType<typeof getAllPosts>> = [];
+if (type === "posts") {
   const all = await getAllPosts();
-  posts = data.category ? all.filter((p) => p.data.category === data.category) : all;
+  posts = d.category ? all.filter((p) => p.data.category === d.category) : all;
 }
 
-// whispers 模板：复用碎碎念集合与 git 首次提交时间
-type WItem = { date: Date | null; Content: any };
-let whispers: WItem[] = [];
-if (template === "whispers") {
-  const commits = getCommitDates("src/content/whispers");
-  for (const w of await getCollection("whispers")) {
-    const commit = commits.get(w.id.replace(/\.mdx?$/, ""));
-    const rendered = await render(w);
-    whispers.push({ date: commit?.first ?? null, Content: rendered.Content });
-  }
-  whispers.sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
-}
+const avatar = d.avatar || "";
+const displayName = d.name || titleZh;
+const bodyParas = paragraphs(d.body);
+const groups = d.groups || [];
+const contacts = d.contacts || [];
 ---
 
 <BaseLayout
@@ -75,94 +83,141 @@ if (template === "whispers") {
       titleEn={titleEn}
       descZh={desc || undefined}
       descEn={desc || undefined}
-      metaZh={template === "posts" ? tf("zh", "list.total", { n: posts.length }) : undefined}
-      metaEn={template === "posts" ? tf("en", "list.total", { n: posts.length }) : undefined}
+      metaZh={type === "posts" ? tf("zh", "list.total", { n: posts.length }) : undefined}
+      metaEn={type === "posts" ? tf("en", "list.total", { n: posts.length }) : undefined}
     />
 
-    {
-      template === "content" ? (
-        <div class="prose page-prose" data-pagefind-body>
-          <Content />
-        </div>
-      ) : null
-    }
-
-    {
-      template === "posts" ? (
-        <>
-          {desc ? (
-            <div class="prose page-prose" data-pagefind-body>
-              <Content />
-            </div>
-          ) : null}
-          {posts.length > 0 ? (
-            <PostList posts={posts} />
-          ) : (
-            <div class="empty-state">
-              <p>{tf("zh", "list.empty", {})}</p>
-            </div>
-          )}
-        </>
-      ) : null
-    }
-
-    {
-      template === "gallery" ? (
-        <div class="prose gallery-grid" data-pagefind-body>
-          <Content />
-        </div>
-      ) : null
-    }
-
-    {
-      template === "whispers" ? (
-        <>
-          {desc ? (
-            <div class="prose page-prose" data-pagefind-body>
-              <Content />
-            </div>
-          ) : null}
-          <ol class="whispers">
-            {
-              whispers.map(({ date, Content: WContent }) => (
-                <li class="whisper">
-                  {date && (
-                    <time class="whisper-date" datetime={formatISO(date)}>
-                      <span class="t-zh">{formatLong(date, "zh")}</span>
-                      <span class="t-en">{formatLong(date, "en")}</span>
-                    </time>
+    {type === "about" ? (
+      <div class="about-card" data-pagefind-body>
+        {avatar ? (
+          <img class="about-avatar" src={avatar} alt={displayName} loading="lazy" />
+        ) : null}
+        <div class="about-body">
+          {d.tagline ? <p class="about-tagline">{d.tagline}</p> : null}
+          {bodyParas.map((p) => <p>{p}</p>)}
+          {contacts.length ? (
+            <ul class="about-contacts">
+              {contacts.map((c) => (
+                <li>
+                  <span class="about-contact-label">{c.label}</span>
+                  {contactHref(c.value) ? (
+                    <a href={contactHref(c.value)!} rel="noopener noreferrer">{c.value}</a>
+                  ) : (
+                    <span>{c.value}</span>
                   )}
-                  <div class="whisper-body">
-                    <WContent />
-                  </div>
                 </li>
-              ))
-            }
-          </ol>
-        </>
-      ) : null
-    }
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </div>
+    ) : null}
+
+    {type === "text" ? (
+      <div class="prose page-prose" data-pagefind-body>
+        {bodyParas.map((p) => <p>{p}</p>)}
+      </div>
+    ) : null}
+
+    {type === "posts" ? (
+      <>
+        {d.tagline ? (
+          <div class="prose page-prose" data-pagefind-body><p>{d.tagline}</p></div>
+        ) : null}
+        {posts.length > 0 ? (
+          <PostList posts={posts} />
+        ) : (
+          <div class="empty-state"><p>{tf("zh", "list.empty", {})}</p></div>
+        )}
+      </>
+    ) : null}
+
+    {type === "gallery" ? (
+      <div class="gallery" data-pagefind-body>
+        {groups.map((g) => (
+          <section class="gallery-group">
+            {g.name ? <h2 class="gallery-group__title">{g.name}</h2> : null}
+            {g.photos.length ? (
+              <div class="gallery-grid">
+                {g.photos.map((photo) => (
+                  <figure class="gallery-item">
+                    <img
+                      src={photo.src}
+                      alt={photo.name}
+                      loading="lazy"
+                      data-zoomable
+                    />
+                    {photo.name ? <figcaption>{photo.name}</figcaption> : null}
+                  </figure>
+                ))}
+              </div>
+            ) : (
+              <p class="gallery-empty">这一组还没有照片。</p>
+            )}
+          </section>
+        ))}
+      </div>
+    ) : null}
   </div>
 
-  {template === "gallery" ? <Lightbox slot="overlays" /> : null}
+  {type === "gallery" ? <Lightbox slot="overlays" /> : null}
 </BaseLayout>
 
-{
-  template === "gallery" ? (
-    <script>
-      import { initLightbox } from "../../scripts/lightbox";
-      initLightbox();
-    </script>
-  ) : null
-}
+{type === "gallery" ? (
+  <script>
+    import { initLightbox } from "../../scripts/lightbox";
+    initLightbox();
+  </script>
+) : null}
 
 <style>
+  .about-card {
+    display: flex;
+    gap: var(--space-6);
+    align-items: flex-start;
+    margin-top: var(--space-6);
+  }
+  .about-avatar {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1px solid var(--color-border);
+  }
+  .about-body {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.9;
+  }
+  .about-body p { margin: 0 0 var(--space-4); }
+  .about-tagline {
+    font-size: 1.15rem;
+    color: var(--color-text-soft);
+  }
+  .about-contacts {
+    list-style: none;
+    padding: 0;
+    margin: var(--space-5) 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-6);
+  }
+  .about-contacts li { display: flex; gap: var(--space-2); align-items: baseline; }
+  .about-contact-label { color: var(--color-faint); font-size: var(--text-sm); }
+  .about-contacts a { color: var(--color-accent); text-decoration: none; }
+  .about-contacts a:hover { text-decoration: underline; }
+
+  .gallery-group { margin-top: var(--space-6); }
+  .gallery-group:first-child { margin-top: var(--space-5); }
+  .gallery-group__title { margin-bottom: var(--space-4); }
   .gallery-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     gap: var(--space-4);
   }
-  .gallery-grid :global(img) {
+  .gallery-item { margin: 0; }
+  .gallery-item img {
     width: 100%;
     aspect-ratio: 4 / 3;
     object-fit: cover;
@@ -170,48 +225,16 @@ if (template === "whispers") {
     cursor: zoom-in;
     transition: transform var(--dur, 160ms) var(--ease, ease);
   }
-  .gallery-grid :global(img:hover) {
-    transform: translateY(-2px);
-  }
-  .gallery-grid :global(p) {
-    margin: 0;
-  }
-  .whispers {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    max-width: 34rem;
-  }
-  .whisper {
-    padding-block: var(--space-5);
-    border-bottom: 1px dashed var(--color-border);
-  }
-  .whisper:last-child {
-    border-bottom: none;
-  }
-  .whisper-date {
-    display: block;
-    font-size: var(--text-xs);
+  .gallery-item img:hover { transform: translateY(-2px); }
+  .gallery-item figcaption {
+    margin-top: var(--space-2);
+    font-size: var(--text-sm);
     color: var(--color-faint);
-    margin-bottom: var(--space-2);
+    text-align: center;
   }
-  .whisper-body {
-    position: relative;
-    padding-left: var(--space-5);
-    font-size: 1.05rem;
-    line-height: 1.9;
-  }
-  .whisper-body::before {
-    content: "";
-    position: absolute;
-    left: 2px;
-    top: 0.72em;
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--color-faint);
-  }
-  .whisper-body :global(p) {
-    margin: 0;
+  .gallery-empty { color: var(--color-faint); }
+
+  @media (max-width: 600px) {
+    .about-card { flex-direction: column; gap: var(--space-4); }
   }
 </style>

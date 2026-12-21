@@ -1,14 +1,8 @@
-# 自定义页面目录
+# 自定义页面目录（由「白砚」后台维护）
 
-这里的每个 `.md` 会生成 `/p/{slug}/` 页面，由「白砚」后台的「页面」入口管理。
+这里的文件由白砚后台「页面」入口生成，手改也可以，但建议走后台。
 
-- 文件名即 URL 片段（slug），只含小写字母、数字、连字符；发布后不要改。
-- 以 `_` 开头的文件不生成页面，可当草稿池（本文件即如此）。
-- front matter 字段见 `src/content.config.ts` 的 `pages` 集合：
-  - `title` / `titleEn`：中英文标题
-  - `description`：简介
-  - `template`：`content` / `posts` / `gallery` / `whispers`
-  - `category`：`posts` 模板按分类过滤，留空为全部
-  - `slug`：覆盖 URL 片段，留空取文件名
-  - `draft`：true 不生成页面
-- 正文是 Markdown（单语），界面文字由 `data-locale` 切换。
+- 文件名即 URL：`{slug}.json` → `/p/{slug}/`。`_` 开头的文件不生成页面，可当草稿。
+- 四种类型（`type` 字段）：`about`（个人名片）/ `gallery`（相册，按分组）/ `text`（图文）/ `posts`（文章列表）。
+- 内容是结构化 JSON，字段含义见 `src/content.config.ts` 的 `pages` 集合注释。
+- 发布后不要改 slug（等于换网址）。
