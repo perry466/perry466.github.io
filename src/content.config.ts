@@ -105,8 +105,6 @@ const pages = defineCollection({
     avatar: z.string().optional(),
     /** about：显示名；不填用 title */
     name: z.string().optional(),
-    /** about / gallery / text / posts：一句话简介 */
-    tagline: z.string().optional(),
     /** about / text：正文，段落之间用空行；前台按段落渲染，不解析 Markdown */
     body: z.string().optional(),
     /** about：联系方式，label + value（邮箱/网址/纯文本） */

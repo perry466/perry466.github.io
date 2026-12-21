@@ -36,7 +36,7 @@ const path = `/p/${slug}/`;
 const type = d.type;
 const titleZh = d.title || slug;
 const titleEn = d.titleEn || titleZh;
-const desc = d.description || d.tagline || "";
+const desc = d.description || "";
 
 /** 正文按空行分段，段内换行交给 CSS white-space 处理，不解析 Markdown */
 const paragraphs = (body?: string): string[] =>
@@ -93,7 +93,6 @@ const contacts = d.contacts || [];
           <img class="about-avatar" src={avatar} alt={displayName} loading="lazy" />
         ) : null}
         <div class="about-body">
-          {d.tagline ? <p class="about-tagline">{d.tagline}</p> : null}
           {bodyParas.map((p) => <p>{p}</p>)}
           {contacts.length ? (
             <ul class="about-contacts">
@@ -121,9 +120,6 @@ const contacts = d.contacts || [];
 
     {type === "posts" ? (
       <>
-        {d.tagline ? (
-          <div class="prose page-prose" data-pagefind-body><p>{d.tagline}</p></div>
-        ) : null}
         {posts.length > 0 ? (
           <PostList posts={posts} />
         ) : (
@@ -191,10 +187,6 @@ const contacts = d.contacts || [];
     line-height: 1.9;
   }
   .about-body p { margin: 0 0 var(--space-4); }
-  .about-tagline {
-    font-size: 1.15rem;
-    color: var(--color-text-soft);
-  }
   .about-contacts {
     list-style: none;
     padding: 0;
