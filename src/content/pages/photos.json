@@ -3,11 +3,17 @@
   "title": "photos",
   "titleEn": "photos",
   "description": "这是一个新页面，简介尚未填写，请在后台补充。",
-  "draft": false,
+  "slug": "photos",
+  "tagline": "",
   "groups": [
     {
       "name": "第一组",
-      "photos": []
+      "photos": [
+        {
+          "name": "",
+          "src": "/images/___________-1.png"
+        }
+      ]
     }
   ]
 }
