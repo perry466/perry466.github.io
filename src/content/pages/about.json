@@ -4,52 +4,19 @@
   "titleEn": "About",
   "description": "",
   "slug": "about",
-  "href": "/about/",
-  "draft": false,
-  "avatar": "",
   "name": "",
-  "contacts": [],
   "blocks": [
     {
       "type": "paragraph",
-      "text": "我是perry，前端工程师。日常做的事是把界面调稳、把加载压短，也把团队里重复的手工活换成脚本。写了十年代码，仍然会为一个两像素的对齐问题耗掉半小时。"
-    },
-    {
-      "type": "paragraph",
-      "text": "相信「少而清楚」比「多而齐全」更难做，也更值得做。所以这个站点没有点赞、没有阅读量统计，读完就走是正常状态。"
-    },
-    { "type": "heading", "text": "现在在做" },
-    {
-      "type": "list",
-      "items": [
-        "维护两个自己每天在用的开源小工具：一个 Markdown 整理器，一个本地图片压缩脚本。",
-        "把一套用了三年的设计令牌从零重写，去掉一半历史遗留的颜色。",
-        "慢速读一本讲系统的书，每章都要停下来想一会儿，进度大概每月一章。"
-      ]
-    },
-    { "type": "heading", "text": "关注方向" },
-    {
-      "type": "table",
-      "headers": ["方向", "具体内容"],
-      "rows": [
-        ["排版与可读性", "中文正文的行高、字距与标点节奏，长文怎样才能读得下去"],
-        ["构建与交付", "静态站点的构建耗时、缓存策略，以及部署链路上能删掉的环节"],
-        ["可维护性", "功能删减、配置收敛，让别人和三个月后的自己都能接手"]
-      ]
-    },
-    { "type": "heading", "text": "写作习惯" },
-    {
-      "type": "paragraph",
-      "text": "先写最丑的一稿，允许逻辑不通、允许没有结论，改的时候再当编辑。写和改是两种需要不同心态的工作，混在一起做，两边都做不好。"
-    },
-    { "type": "heading", "text": "关于这个站点" },
-    {
-      "type": "paragraph",
-      "text": "静态生成，没有数据库，也没有自建后端。内容写在 Markdown 里，push 即发布；评论与统计默认关闭，页面不加载多余脚本。"
-    },
-    {
-      "type": "paragraph",
-      "text": "想聊点什么，可以写信到 [hello@example.com](mailto:hello@example.com)（示例地址，不是真实邮箱）。"
+      "text": "我是perry，这里是我的blog，记录一些稀奇古怪的东西"
     }
-  ]
+  ],
+  "avatar": "/images/_____2026-12-22_153347.png",
+  "contacts": [
+    {
+      "label": "perry",
+      "value": "testtest@gmail.com"
+    }
+  ],
+  "href": "/about/"
 }
