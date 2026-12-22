@@ -1,11 +1,11 @@
 ---
 /**
- * 相册轮播：每个分组一条横向 coverflow 轮播（原生 scroll-snap + 少量 JS 计算偏移）。
- * - 中间一张最大最清晰，两侧依次缩小、侧转、淡出；滑动/箭头/缩略图/键盘切换
- * - 点中间那张打开灯箱（Lightbox.astro），点侧边那张先滑到中间
- * - 图片走构建期多尺寸 webp（srcset），首屏只急加载第一组的前三张
+ * 编排式照片墙：12 列编辑网格，保留每张图的自然比例、不裁切。
+ * 槽位在构建期由 layoutWall 决定（固定节奏，无随机），输出静态 HTML；
+ * 浏览器只负责布局、滚动揭示与灯箱共享元素放大。
  */
 import { resolveImage } from "../utils/page-media";
+import { layoutWall } from "../utils/gallery-layout";
 
 interface Photo {
   name: string;
@@ -21,134 +21,72 @@ interface Props {
 }
 
 const { title, groups } = Astro.props;
-const sections = (groups || []).map((g, gi) => ({
-  name: g.name || `${title} ${gi + 1}`,
-  photos: (g.photos || []).filter((p) => p && p.src),
-}));
-const SLIDE_SIZES = "(max-width: 640px) 76vw, 440px";
+const sections = (groups || []).map((g, gi) => {
+  const photos = (g.photos || [])
+    .filter((p) => p && p.src)
+    .map((p) => {
+      const img = resolveImage(p.src);
+      return { name: p.name, src: p.src, width: img.width, height: img.height };
+    });
+  return {
+    name: g.name || `${title} ${gi + 1}`,
+    photos,
+    slots: layoutWall(photos),
+  };
+});
 ---
 
 <div class="gallery" data-gallery>
   {sections.length === 0 ? <p class="gallery-empty">还没有照片。</p> : null}
   {
     sections.map((g, gi) => (
-      <section
-        class="gallery-group"
-        data-carousel
-        data-lightbox-scope
-        data-count={g.photos.length}
-        aria-roledescription="carousel"
-        aria-label={g.name}
-      >
+      <section class="gallery-group" data-lightbox-scope data-wall-group aria-label={g.name}>
         <header class="gallery-group__head">
           <h2 class="gallery-group__title">{g.name}</h2>
-          {g.photos.length > 1 ? (
-            <span class="gallery-group__count" data-carousel-counter aria-hidden="true">
-              1 / {g.photos.length}
-            </span>
-          ) : null}
+          <span class="gallery-group__count" aria-hidden="true">
+            {String(g.photos.length).padStart(2, "0")} PHOTOS
+          </span>
         </header>
 
-        {g.photos.length > 0 ? (
-          <div class="carousel">
-            <div
-              class="carousel__viewport"
-              data-carousel-track
-              tabindex="0"
-              role="group"
-              aria-label={`${g.name} 照片`}
-            >
-              {g.photos.map((photo, pi) => {
-                const img = resolveImage(photo.src);
-                const eager = gi === 0 && pi < 3;
-                const d = Math.min(2, pi);
-                const alt = photo.name || `${g.name} ${pi + 1}`;
-                return (
-                  <figure
-                    class="carousel__slide"
-                    data-carousel-slide
-                    style={`--o:${pi === 0 ? 0 : d};--d:${d}`}
-                    aria-roledescription="slide"
-                    aria-label={`${pi + 1} / ${g.photos.length}`}
-                  >
-                    <div class="carousel__frame">
-                      <img
-                        src={img.src}
-                        srcset={img.srcset || undefined}
-                        sizes={img.srcset ? SLIDE_SIZES : undefined}
-                        width={img.width}
-                        height={img.height}
-                        alt={alt}
-                        loading={eager ? "eager" : "lazy"}
-                        fetchpriority={gi === 0 && pi === 0 ? "high" : undefined}
-                        decoding="async"
-                        draggable="false"
-                        data-zoomable
-                        data-full={img.full}
-                        data-caption={photo.name || ""}
-                      />
-                      {photo.name ? <figcaption class="carousel__caption">{photo.name}</figcaption> : null}
-                    </div>
-                  </figure>
-                );
-              })}
-            </div>
-
-            {g.photos.length > 1 ? (
-              <>
-                <button type="button" class="carousel__nav carousel__nav--prev" data-carousel-prev aria-label="上一张 / Previous">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="m14 6-6 6 6 6" />
-                  </svg>
-                </button>
-                <button type="button" class="carousel__nav carousel__nav--next" data-carousel-next aria-label="下一张 / Next">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="m10 6 6 6-6 6" />
-                  </svg>
-                </button>
-              </>
-            ) : null}
-
-            {g.photos.length > 1 ? (
-              <div class="carousel__foot">
-                <div class="carousel__dots" data-carousel-dots>
-                  {g.photos.map((photo, pi) => (
-                    <button
-                      type="button"
-                      class="carousel__dot"
-                      data-carousel-dot
-                      data-index={pi}
-                      aria-label={`第 ${pi + 1} 张`}
-                      aria-current={pi === 0 ? "true" : undefined}
-                    >
-                      <img
-                        src={resolveImage(photo.src).thumb}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        draggable="false"
-                      />
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  class="carousel__play"
-                  data-carousel-toggle
-                  aria-label="自动播放"
-                  aria-pressed="true"
-                  title="暂停 / 播放自动轮播"
+        {g.slots.length > 0 ? (
+          <div class="wall" data-wall>
+            {g.slots.map((slot) => {
+              const img = resolveImage(slot.photo.src);
+              const alt = slot.photo.name || `${g.name} ${slot.order}`;
+              const eager = gi === 0 && slot.order === 1;
+              const mobileAlign = slot.order % 3 === 1 ? "start" : slot.order % 3 === 2 ? "end" : "center";
+              return (
+                <figure
+                  class="wall__item"
+                  data-wall-item
+                  data-wall-row={slot.row}
+                  data-mobile-align={mobileAlign}
+                  style={`--col:${slot.column};--row:${slot.row};--align:${slot.align};--ar:${slot.ar};--mw:${slot.mobileWidth};`}
                 >
-                  <svg class="i-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <rect x="7" y="5" width="3.5" height="14" rx="1" />
-                    <rect x="13.5" y="5" width="3.5" height="14" rx="1" />
-                  </svg>
-                  <svg class="i-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5Z" />
-                  </svg>
-                </button>
-              </div>
-            ) : null}
+                  <div class="wall__frame" data-wall-frame>
+                    <img
+                      src={img.src}
+                      srcset={img.srcset || undefined}
+                      sizes={img.srcset ? slot.sizes : undefined}
+                      width={img.width}
+                      height={img.height}
+                      alt={alt}
+                      loading={eager ? "eager" : "lazy"}
+                      fetchpriority={eager ? "high" : undefined}
+                      decoding="async"
+                      draggable="false"
+                      data-zoomable
+                      data-full={img.full}
+                      data-caption={slot.photo.name || ""}
+                    />
+                  </div>
+                  <figcaption class="wall__meta">
+                    <span class="wall__num">{String(slot.order).padStart(2, "0")}</span>
+                    {slot.photo.name ? <span class="wall__caption">{slot.photo.name}</span> : null}
+                  </figcaption>
+                </figure>
+              );
+            })}
           </div>
         ) : (
           <p class="gallery-empty">这一组还没有照片。</p>
@@ -175,7 +113,9 @@ const SLIDE_SIZES = "(max-width: 640px) 76vw, 440px";
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-4);
-    margin-bottom: var(--space-3);
+    margin-bottom: var(--space-6);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--color-border);
   }
   .gallery-group__title {
     margin: 0;
@@ -185,8 +125,8 @@ const SLIDE_SIZES = "(max-width: 640px) 76vw, 440px";
   }
   .gallery-group__count {
     font-family: var(--font-mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.08em;
+    font-size: 0.7rem;
+    letter-spacing: 0.14em;
     color: var(--color-faint);
     white-space: nowrap;
   }
@@ -195,230 +135,132 @@ const SLIDE_SIZES = "(max-width: 640px) 76vw, 440px";
     margin: 0;
   }
 
-  .carousel {
-    --slide-size: min(74vw, 440px);
-    --persp: 1400px;
-    position: relative;
-    margin-inline: calc(var(--container-pad, 1rem) * -1);
+  /* 12 列编辑网格：宽度由槽位决定，高度跟随原图比例 */
+  .wall {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 22px;
+    align-items: start;
   }
-  .carousel__viewport {
-    position: relative;
-    display: flex;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    padding: 12px calc(50% - var(--slide-size) / 2) 14px;
-    overscroll-behavior-x: contain;
-    -webkit-overflow-scrolling: touch;
-    outline: none;
-    /* 两侧被裁切的邻居图柔和淡出，不硬切 */
-    mask-image: linear-gradient(90deg, transparent 0, #000 4%, #000 96%, transparent 100%);
-  }
-  .carousel__viewport::-webkit-scrollbar {
-    display: none;
-  }
-  .carousel__viewport:focus-visible {
-    outline: 2px solid var(--color-accent-ring);
-    outline-offset: -2px;
-    border-radius: var(--radius-card);
-  }
-
-  .carousel__slide {
-    --o: 0;
-    --d: 0;
-    flex: 0 0 var(--slide-size);
-    width: var(--slide-size);
-    aspect-ratio: 1 / 1;
+  .wall__item {
+    grid-column: var(--col);
+    grid-row: var(--row);
+    align-self: var(--align);
     margin: 0;
-    scroll-snap-align: center;
-    scroll-snap-stop: always;
+    min-width: 0;
   }
-  .carousel__frame {
+  .wall__frame {
     position: relative;
-    height: 100%;
-    border-radius: var(--radius-card);
-    overflow: hidden;
-    background: var(--color-surface);
+    padding: 8px;
+    background: var(--color-bg-elevated);
     border: 1px solid var(--color-border);
-    box-shadow: var(--shadow-md);
-    transform-origin: center center;
-    transform: perspective(var(--persp)) translateX(calc(var(--o) * -7%))
-      rotateY(calc(var(--o) * -26deg)) scale(calc(1 - var(--d) * 0.14));
-    opacity: calc(1 - var(--d) * 0.26);
-    z-index: calc(10 - var(--d) * 4);
+    border-radius: 6px;
+    box-shadow: var(--shadow-sm);
+    aspect-ratio: var(--ar);
+    transition:
+      transform 180ms var(--ease),
+      box-shadow 180ms var(--ease),
+      opacity 180ms var(--ease),
+      filter 180ms var(--ease),
+      clip-path 700ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .carousel__slide[data-active] .carousel__frame {
-    box-shadow: var(--shadow-lg);
-  }
-  .carousel__frame img {
+  .wall__frame img {
     display: block;
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover; /* 画框 --ar 等于原图比例，因此不发生裁切 */
+    border-radius: 2px;
     background: var(--color-surface);
     cursor: zoom-in;
     user-select: none;
     -webkit-user-drag: none;
+    transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .carousel__slide:not([data-active]) .carousel__frame img {
-    cursor: pointer;
-  }
-  .carousel__caption {
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    padding: 32px 14px 10px;
-    background: linear-gradient(to top, rgb(0 0 0 / 0.62), rgb(0 0 0 / 0));
-    color: #fff;
-    font-size: var(--text-sm);
+  .wall__meta {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-top: 8px;
+    padding-inline: 2px;
     line-height: 1.4;
-    text-align: center;
-    pointer-events: none;
   }
-
-  .carousel__nav {
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    z-index: 20;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    border: 1px solid var(--color-border);
-    background: var(--color-bg-elevated);
-    color: var(--color-text-soft);
-    box-shadow: var(--shadow-md);
-    cursor: pointer;
-    transition:
-      color var(--dur) var(--ease),
-      border-color var(--dur) var(--ease),
-      background-color var(--dur) var(--ease),
-      opacity var(--dur) var(--ease);
-  }
-  .carousel__nav:hover {
-    color: var(--color-accent);
-    border-color: var(--color-accent);
-  }
-  .carousel__nav svg {
-    width: 18px;
-    height: 18px;
-  }
-  .carousel__nav--prev {
-    left: 10px;
-  }
-  .carousel__nav--next {
-    right: 10px;
-  }
-
-  .carousel__foot {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-3);
-    margin-top: var(--space-3);
-  }
-  .carousel__dots {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-  }
-  .carousel__dot {
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: 9px;
-    overflow: hidden;
-    background: var(--color-surface);
-    opacity: 0.45;
-    cursor: pointer;
-    transition:
-      opacity var(--dur) var(--ease),
-      border-color var(--dur) var(--ease),
-      transform var(--dur) var(--ease);
-  }
-  .carousel__dot img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  .carousel__dot:hover {
-    opacity: 0.8;
-  }
-  .carousel__dot[aria-current="true"] {
-    opacity: 1;
-    border-color: var(--color-accent);
-    transform: translateY(-1px);
-  }
-  .carousel__play {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    border: 1px solid var(--color-border);
-    background: transparent;
+  .wall__num {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
     color: var(--color-faint);
-    cursor: pointer;
-    transition:
-      color var(--dur) var(--ease),
-      border-color var(--dur) var(--ease);
+    flex: none;
   }
-  .carousel__play:hover {
-    color: var(--color-accent);
-    border-color: var(--color-accent);
+  .wall__caption {
+    font-size: var(--text-xs);
+    color: var(--color-text-soft);
   }
-  .carousel__play svg {
-    width: 13px;
-    height: 13px;
+
+  /* 滚动揭示：画框从下往上揭开，图片轻微回落；按行错开 60ms（由 gallery.ts 设 --delay） */
+  .wall__item[data-reveal="pending"] .wall__frame {
+    clip-path: inset(0 0 100% 0);
   }
-  .carousel__play .i-play {
-    display: none;
+  .wall__item[data-reveal="pending"] .wall__frame img {
+    transform: scale(1.04);
   }
-  .carousel[data-playing="false"] .carousel__play .i-pause {
-    display: none;
+  .wall__item[data-reveal="done"] .wall__frame {
+    clip-path: inset(0 0 0 0);
+    transition-delay: var(--delay, 0ms);
   }
-  .carousel[data-playing="false"] .carousel__play .i-play {
-    display: block;
+  .wall__item[data-reveal="done"] .wall__frame img {
+    transform: scale(1);
+    transition-delay: var(--delay, 0ms);
+  }
+
+  /* 悬停聚焦：仅精细指针设备；同组其他图轻微让位，不做旋转与 3D */
+  @media (hover: hover) and (pointer: fine) {
+    .gallery-group:has(.wall__frame:hover) .wall__frame:not(:hover) {
+      opacity: 0.84;
+      filter: saturate(0.92);
+    }
+    .wall__frame:hover {
+      transform: scale(1.015);
+      box-shadow: var(--shadow-lg);
+    }
   }
 
   @media (max-width: 640px) {
-    .carousel {
-      --slide-size: min(76vw, 340px);
-      --persp: 1000px;
+    .wall {
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      align-items: stretch;
     }
-    .carousel__frame {
-      transform: perspective(var(--persp)) translateX(calc(var(--o) * -5%))
-        rotateY(calc(var(--o) * -16deg)) scale(calc(1 - var(--d) * 0.1));
+    .wall__item {
+      width: var(--mw);
+      align-self: center;
     }
-    .carousel__nav {
-      width: 36px;
-      height: 36px;
+    .wall__item[data-mobile-align="start"] {
+      align-self: flex-start;
     }
-    .carousel__dot {
-      width: 34px;
-      height: 34px;
+    .wall__item[data-mobile-align="end"] {
+      align-self: flex-end;
+    }
+    .wall__item[data-mobile-align="center"] {
+      align-self: center;
     }
   }
 
-  /* 系统开启「减少动态效果」：不侧转、不位移，退化成普通横向相册 */
   @media (prefers-reduced-motion: reduce) {
-    .carousel__frame {
-      transform: none;
-      opacity: 1;
-      z-index: 1;
+    .wall__frame {
+      clip-path: none !important;
+      transition: opacity 240ms var(--ease);
     }
-    .carousel__nav,
-    .carousel__dot,
-    .carousel__play {
+    .wall__item[data-reveal="pending"] .wall__frame {
+      opacity: 0;
+      clip-path: none;
+    }
+    .wall__frame img {
+      transform: none !important;
       transition: none;
+    }
+    .wall__frame:hover {
+      transform: none;
     }
   }
 </style>

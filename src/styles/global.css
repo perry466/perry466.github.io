@@ -2104,14 +2104,44 @@ a.chip[aria-current="page"] {
   position: fixed;
   inset: 0;
   z-index: 130;
-  display: none;
-  background-color: rgb(10 11 13 / 0.92);
-}
-
-.lightbox.is-open {
   display: flex;
   align-items: center;
   justify-content: center;
+  background-color: rgb(10 11 13 / 0.92);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  backdrop-filter: blur(0px);
+  transition:
+    opacity 240ms var(--ease),
+    visibility 240ms,
+    backdrop-filter 240ms var(--ease);
+}
+
+.lightbox.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  backdrop-filter: blur(6px);
+}
+
+/* 关闭缩回期间：背景淡出，但图片保持可见直到 FLIP 动画结束 */
+.lightbox[data-closing] {
+  visibility: visible;
+  pointer-events: none;
+}
+
+.lightbox[data-closing] .lightbox__img {
+  opacity: 1;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lightbox,
+  .lightbox.is-open {
+    backdrop-filter: none;
+    transition: opacity 160ms linear;
+  }
 }
 
 .lightbox__img {
