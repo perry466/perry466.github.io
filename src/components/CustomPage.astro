@@ -1,0 +1,202 @@
+---
+/**
+ * 自定义页面统一渲染器。/p/{slug}/ 与后台维护的内置页（如 /about/）共用这一套。
+ * 四种类型按 type 切换；about / text 的正文优先读 blocks（组件化编辑），
+ * 旧版纯 body 按空行分段渲染，兼容历史数据。
+ */
+import type { CollectionEntry } from "astro:content";
+import PageHead from "./PageHead.astro";
+import PostList from "./PostList.astro";
+import Gallery from "./Gallery.astro";
+import Lightbox from "./Lightbox.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { getAllPosts } from "../utils/posts";
+import { site } from "../site.config";
+import { tf } from "../i18n/ui";
+import { breadcrumbJsonLd, pageTitle } from "../utils/seo";
+import { resolveImage } from "../utils/page-media";
+import { renderInline } from "../utils/inline";
+
+interface Props {
+  entry: CollectionEntry<"pages">;
+  path: string;
+}
+
+const { entry, path } = Astro.props;
+const d = entry.data;
+const slug = d.slug || entry.id;
+const type = d.type;
+const titleZh = d.title || slug;
+const titleEn = d.titleEn || titleZh;
+const desc = d.description || "";
+
+const paragraphs = (body?: string): string[] =>
+  (body || "")
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+const blocks = d.blocks || [];
+const bodyParas = paragraphs(d.body);
+
+const contactHref = (value: string): string | null => {
+  const v = value.trim();
+  if (/^https?:\/\//i.test(v)) return v;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return `mailto:${v}`;
+  return null;
+};
+
+let posts: Awaited<ReturnType<typeof getAllPosts>> = [];
+if (type === "posts") {
+  const all = await getAllPosts();
+  posts = d.category ? all.filter((p) => p.data.category === d.category) : all;
+}
+
+const avatar = d.avatar || "";
+const avatarImg = avatar ? resolveImage(avatar) : null;
+const displayName = d.name || titleZh;
+const groups = d.groups || [];
+const contacts = d.contacts || [];
+const metaYear = type === "about" && site.startYear ? site.startYear : 0;
+---
+
+<BaseLayout
+  title={pageTitle({ title: titleZh })}
+  titleEn={pageTitle({ title: titleEn, locale: "en" })}
+  description={desc || (type === "about" ? `关于${site.author}` : titleZh)}
+  descriptionEn={desc || (type === "about" ? `About ${site.author}` : titleEn)}
+  path={path}
+  jsonLd={breadcrumbJsonLd([
+    { name: "首页", path: "/" },
+    { name: titleZh, path },
+  ])}
+>
+  <div class="container">
+    <PageHead
+      titleZh={titleZh}
+      titleEn={titleEn}
+      descZh={desc || undefined}
+      descEn={desc || undefined}
+      metaZh={type === "posts" ? tf("zh", "list.total", { n: posts.length }) : metaYear ? `始于 ${metaYear}` : undefined}
+      metaEn={type === "posts" ? tf("en", "list.total", { n: posts.length }) : metaYear ? `Since ${metaYear}` : undefined}
+    />
+
+    {(type === "about" || type === "text") ? (
+      <div class={type === "about" && (avatarImg || contacts.length) ? "about-card" : "prose page-prose"} data-pagefind-body>
+        {type === "about" && avatarImg ? (
+          <img
+            class="about-avatar"
+            src={avatarImg.src}
+            srcset={avatarImg.srcset || undefined}
+            sizes="96px"
+            width="96"
+            height="96"
+            alt={displayName}
+            loading="lazy"
+            decoding="async"
+          />
+        ) : null}
+        <div class={type === "about" && (avatarImg || contacts.length) ? "about-body" : undefined}>
+          {blocks.length ? blocks.map((b) => (
+            b.type === "heading" ? (
+              <h2 set:html={renderInline(b.text)} />
+            ) : b.type === "list" ? (
+              <ul>
+                {b.items.filter((x) => x.trim()).map((x) => <li set:html={renderInline(x)} />)}
+              </ul>
+            ) : b.type === "table" ? (
+              <table>
+                {b.headers.length ? (
+                  <thead><tr>{b.headers.map((h) => <th set:html={renderInline(h)} />)}</tr></thead>
+                ) : null}
+                <tbody>
+                  {b.rows.map((row) => <tr>{row.map((cell) => <td set:html={renderInline(cell)} />)}</tr>)}
+                </tbody>
+              </table>
+            ) : (
+              <p set:html={renderInline(b.text)} />
+            )
+          )) : bodyParas.map((p) => <p>{p}</p>)}
+          {type === "about" && contacts.length ? (
+            <ul class="about-contacts">
+              {contacts.map((c) => (
+                <li>
+                  <span class="about-contact-label">{c.label}</span>
+                  {contactHref(c.value) ? (
+                    <a href={contactHref(c.value)!} rel="noopener noreferrer">{c.value}</a>
+                  ) : (
+                    <span>{c.value}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </div>
+    ) : null}
+
+    {type === "posts" ? (
+      <>
+        {posts.length > 0 ? (
+          <PostList posts={posts} />
+        ) : (
+          <div class="empty-state"><p>{tf("zh", "list.empty", {})}</p></div>
+        )}
+      </>
+    ) : null}
+
+    {type === "gallery" ? (
+      <div data-pagefind-body>
+        <Gallery title={titleZh} groups={groups} />
+      </div>
+    ) : null}
+  </div>
+
+  {type === "gallery" ? <Lightbox slot="overlays" /> : null}
+</BaseLayout>
+
+{type === "gallery" ? (
+  <script>
+    import { initLightbox } from "../scripts/lightbox";
+    initLightbox();
+  </script>
+) : null}
+
+<style>
+  .about-card {
+    display: flex;
+    gap: var(--space-6);
+    align-items: flex-start;
+    margin-top: var(--space-6);
+  }
+  .about-avatar {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1px solid var(--color-border);
+  }
+  .about-body {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.9;
+  }
+  .about-body p { margin: 0 0 var(--space-4); }
+  .about-contacts {
+    list-style: none;
+    padding: 0;
+    margin: var(--space-5) 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-6);
+  }
+  .about-contacts li { display: flex; gap: var(--space-2); align-items: baseline; }
+  .about-contact-label { color: var(--color-faint); font-size: var(--text-sm); }
+  .about-contacts a { color: var(--color-accent); text-decoration: none; }
+  .about-contacts a:hover { text-decoration: underline; }
+
+  @media (max-width: 600px) {
+    .about-card { flex-direction: column; gap: var(--space-4); }
+  }
+</style>

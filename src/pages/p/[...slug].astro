@@ -1,30 +1,15 @@
 ---
 /**
- * 自定义页面路由：/p/{slug}/ —— 由「白砚」后台新建的页面统一挂在这里。
- *
- * 页面数据是结构化 JSON（src/content/pages/*.json），四种类型各渲染一套页面：
- *   about    个人名片：头像 / 名字 / 一句话 / 正文 / 联系方式
- *   gallery  相册：相册名 + 若干分组，每组含照片，点开灯箱
- *   text     图文页：标题 + 正文
- *   posts    文章列表：标题 + 简介 + 按分类筛选
- *
- * 内容单语、界面双语由 data-locale 切换，与站点其余部分一致。
+ * 自定义页面路由：/p/{slug}/ —— 后台新建的页面统一挂在这里。
+ * 有 href 字段的页面（如 /about/）由对应静态路由渲染，这里跳过避免重复。
  */
 import { getCollection } from "astro:content";
-import PageHead from "../../components/PageHead.astro";
-import PostList from "../../components/PostList.astro";
-import Gallery from "../../components/Gallery.astro";
-import Lightbox from "../../components/Lightbox.astro";
-import BaseLayout from "../../layouts/BaseLayout.astro";
-import { getAllPosts } from "../../utils/posts";
-import { tf } from "../../i18n/ui";
-import { breadcrumbJsonLd, pageTitle } from "../../utils/seo";
-import { resolveImage } from "../../utils/page-media";
+import CustomPage from "../../components/CustomPage.astro";
 
 export async function getStaticPaths() {
   const all = await getCollection("pages");
   return all
-    .filter((entry) => !entry.data.draft)
+    .filter((entry) => !entry.data.draft && !entry.data.href)
     .map((entry) => ({
       params: { slug: entry.data.slug || entry.id },
       props: { entry },
@@ -32,167 +17,7 @@ export async function getStaticPaths() {
 }
 
 const { entry } = Astro.props;
-const d = entry.data;
-const slug = d.slug || entry.id;
-const path = `/p/${slug}/`;
-const type = d.type;
-const titleZh = d.title || slug;
-const titleEn = d.titleEn || titleZh;
-const desc = d.description || "";
-
-/** 正文按空行分段，段内换行交给 CSS white-space 处理，不解析 Markdown */
-const paragraphs = (body?: string): string[] =>
-  (body || "")
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter(Boolean);
-
-/** 联系方式：网址做链接，其它（邮箱/微信/纯文本）原样显示 */
-const contactHref = (value: string): string | null => {
-  const v = value.trim();
-  if (/^https?:\/\//i.test(v)) return v;
-  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return `mailto:${v}`;
-  return null;
-};
-
-let posts: Awaited<ReturnType<typeof getAllPosts>> = [];
-if (type === "posts") {
-  const all = await getAllPosts();
-  posts = d.category ? all.filter((p) => p.data.category === d.category) : all;
-}
-
-const avatar = d.avatar || "";
-const avatarImg = avatar ? resolveImage(avatar) : null;
-const displayName = d.name || titleZh;
-const bodyParas = paragraphs(d.body);
-const groups = d.groups || [];
-const contacts = d.contacts || [];
+const slug = entry.data.slug || entry.id;
 ---
 
-<BaseLayout
-  title={pageTitle({ title: titleZh })}
-  titleEn={pageTitle({ title: titleEn, locale: "en" })}
-  description={desc || titleZh}
-  descriptionEn={desc || titleEn}
-  path={path}
-  jsonLd={breadcrumbJsonLd([
-    { name: "首页", path: "/" },
-    { name: titleZh, path },
-  ])}
->
-  <div class="container">
-    <PageHead
-      titleZh={titleZh}
-      titleEn={titleEn}
-      descZh={desc || undefined}
-      descEn={desc || undefined}
-      metaZh={type === "posts" ? tf("zh", "list.total", { n: posts.length }) : undefined}
-      metaEn={type === "posts" ? tf("en", "list.total", { n: posts.length }) : undefined}
-    />
-
-    {type === "about" ? (
-      <div class="about-card" data-pagefind-body>
-        {avatarImg ? (
-          <img
-            class="about-avatar"
-            src={avatarImg.src}
-            srcset={avatarImg.srcset || undefined}
-            sizes="96px"
-            width="96"
-            height="96"
-            alt={displayName}
-            loading="lazy"
-            decoding="async"
-          />
-        ) : null}
-        <div class="about-body">
-          {bodyParas.map((p) => <p>{p}</p>)}
-          {contacts.length ? (
-            <ul class="about-contacts">
-              {contacts.map((c) => (
-                <li>
-                  <span class="about-contact-label">{c.label}</span>
-                  {contactHref(c.value) ? (
-                    <a href={contactHref(c.value)!} rel="noopener noreferrer">{c.value}</a>
-                  ) : (
-                    <span>{c.value}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      </div>
-    ) : null}
-
-    {type === "text" ? (
-      <div class="prose page-prose" data-pagefind-body>
-        {bodyParas.map((p) => <p>{p}</p>)}
-      </div>
-    ) : null}
-
-    {type === "posts" ? (
-      <>
-        {posts.length > 0 ? (
-          <PostList posts={posts} />
-        ) : (
-          <div class="empty-state"><p>{tf("zh", "list.empty", {})}</p></div>
-        )}
-      </>
-    ) : null}
-
-    {type === "gallery" ? (
-      <div data-pagefind-body>
-        <Gallery title={titleZh} groups={groups} />
-      </div>
-    ) : null}
-  </div>
-
-  {type === "gallery" ? <Lightbox slot="overlays" /> : null}
-</BaseLayout>
-
-{type === "gallery" ? (
-  <script>
-    import { initLightbox } from "../../scripts/lightbox";
-    initLightbox();
-  </script>
-) : null}
-
-<style>
-  .about-card {
-    display: flex;
-    gap: var(--space-6);
-    align-items: flex-start;
-    margin-top: var(--space-6);
-  }
-  .about-avatar {
-    width: 96px;
-    height: 96px;
-    border-radius: 50%;
-    object-fit: cover;
-    flex-shrink: 0;
-    border: 1px solid var(--color-border);
-  }
-  .about-body {
-    flex: 1;
-    min-width: 0;
-    line-height: 1.9;
-  }
-  .about-body p { margin: 0 0 var(--space-4); }
-  .about-contacts {
-    list-style: none;
-    padding: 0;
-    margin: var(--space-5) 0 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3) var(--space-6);
-  }
-  .about-contacts li { display: flex; gap: var(--space-2); align-items: baseline; }
-  .about-contact-label { color: var(--color-faint); font-size: var(--text-sm); }
-  .about-contacts a { color: var(--color-accent); text-decoration: none; }
-  .about-contacts a:hover { text-decoration: underline; }
-
-  @media (max-width: 600px) {
-    .about-card { flex-direction: column; gap: var(--space-4); }
-  }
-</style>
+<CustomPage entry={entry} path={`/p/${slug}/`} />

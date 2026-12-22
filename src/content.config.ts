@@ -89,6 +89,18 @@ const photoGroup = z.object({
   photos: z.array(photo).default([]),
 });
 
+/** 关于/图文页的组件块：后台按类型填专门表单，前台按块渲染（不解析整段 Markdown） */
+const pageBlock = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("paragraph"), text: z.string() }),
+  z.object({ type: z.literal("heading"), text: z.string() }),
+  z.object({ type: z.literal("list"), items: z.array(z.string()).default([]) }),
+  z.object({
+    type: z.literal("table"),
+    headers: z.array(z.string()).default([]),
+    rows: z.array(z.array(z.string())).default([]),
+  }),
+]);
+
 const pages = defineCollection({
   loader: glob({ pattern: "**/[^_]*.json", base: "./src/content/pages" }),
   schema: z.object({
@@ -100,13 +112,17 @@ const pages = defineCollection({
       .string()
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "slug 只能包含小写字母、数字与连字符")
       .optional(),
+    /** 覆盖默认 /p/{slug}/ 路由，用于把内置页（如 /about/）交给后台维护 */
+    href: z.string().regex(/^\/[a-z0-9/_-]*\/$/, "href 必须是站内以 / 结尾的路径").optional(),
     draft: z.boolean().default(false),
     /** about：头像地址（/images/...） */
     avatar: z.string().optional(),
     /** about：显示名；不填用 title */
     name: z.string().optional(),
-    /** about / text：正文，段落之间用空行；前台按段落渲染，不解析 Markdown */
+    /** about / text：旧版纯段落正文，保留兼容；新页面用 blocks */
     body: z.string().optional(),
+    /** about / text：组件块，后台可视化编辑 */
+    blocks: z.array(pageBlock).default([]),
     /** about：联系方式，label + value（邮箱/网址/纯文本） */
     contacts: z.array(contact).default([]),
     /** gallery：照片分组，每组有名字和照片 */
