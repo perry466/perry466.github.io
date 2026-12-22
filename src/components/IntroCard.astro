@@ -5,14 +5,10 @@
  * 默认隐藏（hidden），由脚本在倒计时期间显示——没有 JS 时不会出现，
  * 也不会挡内容；完整介绍还在 /about/。
  */
-import { tf } from "../i18n/ui";
 import { site } from "../site.config";
 import T from "./T.astro";
 
 const duration = site.ui.introCardMs;
-/** 名字和身份拼成一句：名字取全站唯一的 site.author，身份是界面文案（可切） */
-const eyebrowZh = `${site.author} · ${tf("zh", "intro.eyebrow", {})}`;
-const eyebrowEn = `${site.author} · ${tf("en", "intro.eyebrow", {})}`;
 ---
 
 {
@@ -34,10 +30,7 @@ const eyebrowEn = `${site.author} · ${tf("en", "intro.eyebrow", {})}`;
         </svg>
       </button>
 
-      <p class="intro-card__eyebrow">
-        <span class="t-zh">{eyebrowZh}</span>
-        <span class="t-en">{eyebrowEn}</span>
-      </p>
+      <p class="intro-card__eyebrow">{site.author}</p>
 
       <p class="intro-card__text">{site.hero.bio}</p>
 
